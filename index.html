@@ -165,6 +165,141 @@
     100%{opacity:0;transform:translate(-50%,-260%) scale(.2)}
   }
 
+  /* ================= OYUNLAR ================= */
+  .games-entry{
+    margin-top:16px;width:100%;max-width:280px;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    font:inherit;font-size:13px;letter-spacing:.14em;color:var(--ink);
+    background:rgba(236,236,239,.05);border:1px solid var(--line);border-radius:999px;
+    padding:13px 26px;cursor:pointer;transition:background .3s,border-color .3s;
+  }
+  .games-entry:active{background:rgba(236,236,239,.1)}
+  .games-entry b{font-weight:500;color:var(--red-soft)}
+
+  .modal{
+    position:fixed;inset:0;z-index:200;background:#0b0b0e;
+    display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  .modal[hidden]{display:none}
+  .modal-head{
+    position:sticky;top:0;z-index:3;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:max(16px,env(safe-area-inset-top)) 18px 12px;
+    background:linear-gradient(#0b0b0e 70%,rgba(11,11,14,0));
+  }
+  .modal-head h2{
+    font-family:'Cormorant Garamond',serif;font-weight:400;font-size:1.15rem;
+    margin:0;letter-spacing:.02em;color:var(--ink);
+  }
+  .icon-btn{
+    width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+    background:rgba(236,236,239,.07);border:1px solid var(--line);color:var(--ink);
+    font-size:17px;line-height:1;cursor:pointer;
+  }
+  .icon-btn:active{background:rgba(236,236,239,.14)}
+
+  .game-tabs{
+    display:flex;gap:8px;overflow-x:auto;padding:0 18px 14px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  }
+  .game-tabs::-webkit-scrollbar{display:none}
+  .game-tab{
+    flex:0 0 auto;font:inherit;font-size:12.5px;letter-spacing:.04em;
+    color:var(--dim);background:rgba(236,236,239,.05);
+    border:1px solid var(--line);border-radius:999px;padding:9px 15px;
+    cursor:pointer;white-space:nowrap;transition:.25s;
+  }
+  .game-tab.active{color:#0b0b0e;background:var(--ink);border-color:var(--ink);font-weight:500}
+
+  .game-body{padding:0 18px max(24px,env(safe-area-inset-bottom));max-width:520px;width:100%;margin:0 auto}
+  .game-panel[hidden]{display:none}
+  .game-panel{animation:panelIn .35s ease}
+  @keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .game-panel p.desc{font-size:12.5px;color:var(--faint);line-height:1.7;margin:0 0 12px}
+  .hud{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint);
+    padding:0 2px 10px;
+  }
+  .hud b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+  .hud .grp{display:flex;gap:18px}
+
+  .game-canvas{
+    display:block;width:100%;background:rgba(236,236,239,.025);
+    border:1px solid var(--line);border-radius:16px;touch-action:none;
+  }
+  #cvHearts{height:min(60vh,420px)}
+  #cvFlappy{height:min(58vh,400px)}
+  #cvBlock{height:min(62vh,440px)}
+
+  .over{
+    margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    border:1px solid rgba(192,80,92,.35);background:rgba(192,80,92,.08);
+    border-radius:14px;padding:12px 14px;font-size:13.5px;color:var(--ink);
+  }
+  .over[hidden]{display:none}
+  .over b{color:var(--red-soft);font-weight:500}
+  .mini-btn{
+    font:inherit;font-size:12px;letter-spacing:.1em;color:var(--ink);
+    background:rgba(236,236,239,.08);border:1px solid var(--line);border-radius:999px;
+    padding:9px 16px;cursor:pointer;white-space:nowrap;
+  }
+  .mini-btn:active{background:rgba(236,236,239,.16)}
+
+  /* kelime oyunu */
+  .wg-grid{display:grid;gap:7px;justify-content:center;margin:0 auto 14px}
+  .wg-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .wg-grid{grid-template-columns:1fr}
+  .wg-cell{
+    width:100%;aspect-ratio:1;max-width:64px;
+    display:grid;place-items:center;
+    border:1px solid var(--line);border-radius:10px;
+    font-size:19px;font-weight:500;letter-spacing:.02em;color:var(--ink);
+    background:rgba(236,236,239,.03);transition:.3s;
+  }
+  .wg-cell.filled{border-color:rgba(236,236,239,.32)}
+  .wg-cell.correct{background:#3f6b53;border-color:#3f6b53;color:#fff}
+  .wg-cell.present{background:#8a6a35;border-color:#8a6a35;color:#fff}
+  .wg-cell.absent{background:#23232a;border-color:#23232a;color:var(--dim)}
+  .wg-cell.flip{animation:flip .45s ease}
+  @keyframes flip{50%{transform:rotateX(90deg)}}
+  .wg-msg{text-align:center;font-size:12.5px;color:var(--red-soft);min-height:18px;margin:0 0 10px}
+  .wg-kb{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;max-width:400px;margin:0 auto}
+  .wg-key{
+    font:inherit;font-size:12.5px;color:var(--ink);
+    background:rgba(236,236,239,.07);border:1px solid var(--line);border-radius:7px;
+    padding:9px 0;cursor:pointer;transition:.2s;
+  }
+  .wg-key:active{background:rgba(236,236,239,.18)}
+  .wg-key[data-state="correct"]{background:#3f6b53;border-color:#3f6b53;color:#fff}
+  .wg-key[data-state="present"]{background:#8a6a35;border-color:#8a6a35;color:#fff}
+  .wg-key[data-state="absent"]{background:#1b1b21;border-color:#1b1b21;color:rgba(236,236,239,.32)}
+  .wg-wide{grid-column:span 2;font-size:11px;letter-spacing:.06em}
+  .wg-enter{background:rgba(192,80,92,.22);border-color:rgba(192,80,92,.4)}
+
+  /* hafıza */
+  .mem-board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:400px;margin:0 auto}
+  .mem-card{
+    position:relative;aspect-ratio:1;border-radius:12px;cursor:pointer;
+    background:transparent;border:0;padding:0;perspective:600px;
+  }
+  .mem-card .front,.mem-card .back{
+    position:absolute;inset:0;display:grid;place-items:center;border-radius:12px;
+    backface-visibility:hidden;transition:transform .4s cubic-bezier(.2,.7,.2,1);
+    border:1px solid var(--line);
+  }
+  .mem-card .front{background:rgba(236,236,239,.06)}
+  .mem-card .front::after{
+    content:'';width:10px;height:10px;border-radius:50%;
+    background:rgba(192,80,92,.5);
+  }
+  .mem-card .back{background:#191920;font-size:22px;transform:rotateY(180deg)}
+  .mem-card.open .front{transform:rotateY(-180deg)}
+  .mem-card.open .back{transform:rotateY(0)}
+  .mem-card.done .back{background:#2b3d34;border-color:#3f6b53}
+  .mem-card.done{opacity:.75}
+
   @media (prefers-reduced-motion:reduce){
     *{animation-duration:.001s!important;transition-duration:.001s!important}
   }
@@ -201,6 +336,7 @@
 
   <div class="bottom">
     <button class="reveal-btn" id="btn" data-open="0">bir şey söyle</button>
+    <button class="games-entry" id="openGames">oyunlar <b>5</b></button>
     <p class="note" id="note">
       sana bir şey söylemek istiyorum ama cümleyi bir türlü toparlayamıyorum.
       belki de mesele bu: biz hep yarım kalan bir cümleyiz.
@@ -213,6 +349,96 @@
 
   <div class="foot">sadece ikimiz için</div>
 </main>
+
+<!-- ================= OYUNLAR ================= -->
+<div class="modal" id="gamesModal" hidden role="dialog" aria-modal="true" aria-label="Oyunlar">
+  <div class="modal-head">
+    <h2>oyunlar</h2>
+    <button class="icon-btn" id="closeGames" aria-label="Kapat">✕</button>
+  </div>
+
+  <div class="game-tabs" role="tablist">
+    <button class="game-tab active" role="tab" data-game="block" aria-selected="true">🧱 Blok Patlat</button>
+    <button class="game-tab" role="tab" data-game="hearts" aria-selected="false">💗 Kalp Yakala</button>
+    <button class="game-tab" role="tab" data-game="flappy" aria-selected="false">🕊️ Uçan Kalp</button>
+    <button class="game-tab" role="tab" data-game="memory" aria-selected="false">🃏 Hafıza</button>
+    <button class="game-tab" role="tab" data-game="wordle" aria-selected="false">🔤 Kelime</button>
+  </div>
+
+  <div class="game-body">
+
+    <!-- BLOCK BLAST -->
+    <section class="game-panel" data-game="block" role="tabpanel">
+      <p class="desc">Şekli sürükle, tahtaya bırak. Bir satır ya da sütunu tamamla — patlar.</p>
+      <div class="hud">
+        <span>skor <b data-score>0</b></span>
+        <span>8 × 8</span>
+      </div>
+      <canvas id="cvBlock" class="game-canvas"></canvas>
+      <div class="over" data-over hidden>
+        <span>oyun bitti · skor <b data-final>0</b></span>
+        <button class="mini-btn" data-restart>yeniden</button>
+      </div>
+    </section>
+
+    <!-- KALP YAKALA -->
+    <section class="game-panel" data-game="hearts" role="tabpanel" hidden>
+      <p class="desc">Düşen kırmızı kalplere dokun. Gri olanlara dokunma, puan gider.</p>
+      <div class="hud">
+        <span class="grp"><span>skor <b data-score>0</b></span><span>süre <b data-time>30</b></span></span>
+        <span>rekor <b data-best>0</b></span>
+      </div>
+      <canvas id="cvHearts" class="game-canvas"></canvas>
+      <div class="over" data-over hidden>
+        <span>süre bitti · skor <b data-final>0</b></span>
+        <button class="mini-btn" data-restart>yeniden</button>
+      </div>
+    </section>
+
+    <!-- UÇAN KALP -->
+    <section class="game-panel" data-game="flappy" role="tabpanel" hidden>
+      <p class="desc">Ekrana dokun, kalp yükselsin. Boşluktan geç, borulara çarpma.</p>
+      <div class="hud">
+        <span>skor <b data-score>0</b></span>
+        <span>dokun = zıpla</span>
+      </div>
+      <canvas id="cvFlappy" class="game-canvas"></canvas>
+      <div class="over" data-over hidden>
+        <span>çarpıştın · skor <b data-final>0</b></span>
+        <button class="mini-btn" data-restart>yeniden</button>
+      </div>
+    </section>
+
+    <!-- HAFIZA -->
+    <section class="game-panel" data-game="memory" role="tabpanel" hidden>
+      <p class="desc">Aynı iki resmi eşleştir. Hepsi açılınca biter.</p>
+      <div class="hud">
+        <span>hamle <b data-moves>0</b></span>
+        <span>6 çift</span>
+      </div>
+      <div class="mem-board" data-board></div>
+      <div class="over" data-over hidden>
+        <span>tamamlandı · <b data-final>0</b></span>
+        <button class="mini-btn" data-restart>yeniden</button>
+      </div>
+    </section>
+
+    <!-- KELİME -->
+    <section class="game-panel" data-game="wordle" role="tabpanel" hidden>
+      <p class="desc">4 harfli bir kelime. Yeşil = doğru yerde, sarı = kelimede var.</p>
+      <div class="wg-grid" data-grid></div>
+      <p class="wg-msg" data-msg></p>
+      <div class="wg-kb" data-kb></div>
+      <div class="over" data-over hidden style="margin-top:14px">
+        <span><b data-final>—</b></span>
+        <button class="mini-btn" data-restart>yeniden</button>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script src="games.js"></script>
 
 <script>
 (function(){
