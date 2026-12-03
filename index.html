@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d10">
+<title>Duru — Efe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Inter:wght@300;400;500&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0b0e;
+    --ink:#ececef;
+    --dim:rgba(236,236,239,.52);
+    --faint:rgba(236,236,239,.28);
+    --line:rgba(236,236,239,.14);
+    --red:#c0505c;
+    --red-soft:#d98b93;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    background-image:radial-gradient(900px 500px at 50% -15%, #191a20 0%, transparent 70%);
+    color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+    font-weight:300;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  #grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.045;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+  main{
+    flex:1;position:relative;z-index:2;
+    width:100%;max-width:520px;margin:0 auto;
+    padding:max(28px,env(safe-area-inset-top)) 26px max(26px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;
+  }
+
+  /* ---------- ÜST ---------- */
+  .top{
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);
+  }
+  .top b{color:var(--dim);font-weight:400}
+
+  /* ---------- ORTA ---------- */
+  .center{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:32px 0;
+  }
+
+  .heart-wrap{
+    position:relative;width:150px;height:150px;display:grid;place-items:center;
+    cursor:pointer;margin-bottom:30px;
+    -webkit-user-select:none;user-select:none;
+  }
+  .heart-wrap svg{width:100%;height:100%;overflow:visible}
+  .heart-path{
+    fill:none;stroke:var(--red);stroke-width:1.4;
+    stroke-linejoin:round;stroke-linecap:round;
+    transition:fill .5s ease, stroke .5s ease;
+  }
+  .heart-fill{
+    fill:var(--red);opacity:0;transition:opacity .7s ease;
+    transform-origin:50% 55%;
+  }
+  .heart-wrap.beating .heart-fill{opacity:.92;animation:beat 1.9s cubic-bezier(.4,0,.3,1) infinite}
+  .heart-wrap.beating .heart-path{stroke:var(--red-soft)}
+  @keyframes beat{
+    0%,100%{transform:scale(1)}
+    12%{transform:scale(1.07)}
+    24%{transform:scale(1.005)}
+    36%{transform:scale(1.045)}
+    52%{transform:scale(1)}
+  }
+  .heart-wrap::after{
+    content:'';position:absolute;inset:14px;border-radius:50%;
+    box-shadow:0 0 70px 10px rgba(192,80,92,.0);
+    transition:box-shadow 1s ease;
+  }
+  .heart-wrap.beating::after{box-shadow:0 0 80px 6px rgba(192,80,92,.22)}
+  .pulse-ring{
+    position:absolute;inset:0;border:1px solid rgba(192,80,92,.35);border-radius:50%;
+    opacity:0;
+  }
+  .heart-wrap.beating .pulse-ring{animation:ring 3.2s ease-out infinite}
+  @keyframes ring{0%{transform:scale(.7);opacity:.6}100%{transform:scale(1.35);opacity:0}}
+
+  .hint{
+    font-size:11.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--faint);
+    transition:opacity .5s ease;animation:breathe 3s ease-in-out infinite;
+  }
+  @keyframes breathe{0%,100%{opacity:.4}50%{opacity:.85}}
+
+  /* tıklayınca isimler */
+  .names{
+    margin:0;display:flex;flex-direction:column;gap:2px;
+    opacity:0;transform:translateY(10px);
+    transition:opacity 1s cubic-bezier(.2,.7,.2,1),transform 1s cubic-bezier(.2,.7,.2,1);
+    pointer-events:none;
+  }
+  .names.show{opacity:1;transform:none}
+  .names .n{
+    font-family:'Cormorant Garamond',serif;font-weight:300;
+    font-size:clamp(2.1rem,11vw,3rem);line-height:1.05;letter-spacing:.02em;
+  }
+  .names .mid{
+    font-family:'Dancing Script',cursive;font-size:1.5rem;color:var(--red-soft);
+    line-height:1;margin:4px 0;opacity:.9;
+  }
+
+  .line{
+    margin:22px 0 0;font-size:14.5px;line-height:1.85;color:var(--dim);
+    max-width:27ch;opacity:0;transform:translateY(10px);
+    transition:opacity 1s .25s ease,transform 1s .25s ease;
+  }
+  .line.show{opacity:1;transform:none}
+
+  /* ---------- ALT ---------- */
+  .bottom{
+    display:flex;flex-direction:column;gap:14px;align-items:center;
+    border-top:1px solid var(--line);padding-top:22px;
+  }
+  .reveal-btn{
+    font:inherit;font-size:13px;font-weight:400;letter-spacing:.14em;
+    color:var(--ink);background:none;cursor:pointer;
+    border:1px solid var(--line);border-radius:999px;
+    padding:13px 26px;transition:border-color .35s,color .35s,background .35s;
+    width:100%;max-width:280px;
+  }
+  .reveal-btn:active{background:rgba(236,236,239,.06)}
+  .reveal-btn[data-open="1"]{border-color:rgba(192,80,92,.45);color:var(--red-soft)}
+
+  .note{
+    font-size:13.5px;line-height:1.9;color:var(--dim);text-align:left;
+    max-height:0;overflow:hidden;opacity:0;
+    transition:max-height .7s cubic-bezier(.2,.7,.2,1),opacity .5s ease,padding .5s ease;
+  }
+  .note.open{opacity:1}
+  .note .sig{
+    display:block;margin-top:14px;font-family:'Dancing Script',cursive;
+    font-size:1.25rem;color:var(--red-soft);
+  }
+
+  .foot{
+    margin-top:18px;text-align:center;font-size:10.5px;letter-spacing:.26em;
+    text-transform:uppercase;color:rgba(236,236,239,.2);
+  }
+
+  /* dokunma izi */
+  .spark{
+    position:fixed;pointer-events:none;z-index:99;
+    width:5px;height:5px;border-radius:50%;
+    background:var(--red-soft);
+    animation:spark 1s ease-out forwards;
+  }
+  @keyframes spark{
+    0%{opacity:.9;transform:translate(-50%,-50%) scale(1)}
+    100%{opacity:0;transform:translate(-50%,-260%) scale(.2)}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001s!important;transition-duration:.001s!important}
+  }
+</style>
+</head>
+<body>
+<div id="grain"></div>
+
+<main>
+  <div class="top">
+    <span><b>Duru</b> — Efe</span>
+    <span>2026</span>
+  </div>
+
+  <div class="center">
+    <div class="heart-wrap" id="heart" role="button" tabindex="0" aria-label="Kalbe dokun">
+      <div class="pulse-ring"></div>
+      <svg viewBox="0 0 100 92" aria-hidden="true">
+        <path class="heart-fill" d="M50 88C20 68 2 52 2 33 2 17 14 6 28 6c9 0 17 5 22 13 5-8 13-13 22-13 14 0 26 11 26 27 0 19-18 35-48 55z"/>
+        <path class="heart-path" d="M50 88C20 68 2 52 2 33 2 17 14 6 28 6c9 0 17 5 22 13 5-8 13-13 22-13 14 0 26 11 26 27 0 19-18 35-48 55z"/>
+      </svg>
+    </div>
+
+    <p class="hint" id="hint">kalbe dokun</p>
+
+    <div class="names" id="names">
+      <span class="n">Duru</span>
+      <span class="mid">&amp;</span>
+      <span class="n">Efe</span>
+    </div>
+
+    <p class="line" id="line">bazı şeyler olmuyor. buna rağmen oluyormuş gibi sevmek de bir şey.</p>
+  </div>
+
+  <div class="bottom">
+    <button class="reveal-btn" id="btn" data-open="0">bir şey söyle</button>
+    <p class="note" id="note">
+      sana bir şey söylemek istiyorum ama cümleyi bir türlü toparlayamıyorum.
+      belki de mesele bu: biz hep yarım kalan bir cümleyiz.
+      <br><br>
+      yine de bilmeni istediğim bir şey var — seni tanıdığım için hiç pişman olmadım.
+      olmayacak bir şeyi sevmenin de kendine göre bir güzelliği varmış.
+      <span class="sig">— efe</span>
+    </p>
+  </div>
+
+  <div class="foot">sadece ikimiz için</div>
+</main>
+
+<script>
+(function(){
+  const heart = document.getElementById('heart');
+  const hint = document.getElementById('hint');
+  const names = document.getElementById('names');
+  const line = document.getElementById('line');
+  const btn = document.getElementById('btn');
+  const note = document.getElementById('note');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* kalbe dokun */
+  let opened = false;
+  function openHeart(){
+    if (opened) return;
+    opened = true;
+    heart.classList.add('beating');
+    hint.style.opacity = '0';
+    setTimeout(() => { hint.style.display = 'none'; }, 600);
+    names.classList.add('show');
+    setTimeout(() => line.classList.add('show'), 350);
+    if (navigator.vibrate) navigator.vibrate(12);
+  }
+  heart.addEventListener('click', openHeart);
+  heart.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHeart(); }
+  });
+
+  /* açılır not */
+  btn.addEventListener('click', () => {
+    const isOpen = note.classList.contains('open');
+    if (isOpen){
+      note.style.maxHeight = '0px';
+      note.classList.remove('open');
+      btn.textContent = 'bir şey söyle';
+      btn.dataset.open = '0';
+    } else {
+      note.classList.add('open');
+      note.style.maxHeight = note.scrollHeight + 60 + 'px';
+      btn.textContent = 'kapat';
+      btn.dataset.open = '1';
+      if (navigator.vibrate) navigator.vibrate(8);
+    }
+  });
+
+  /* dokununca küçük iz */
+  if (!reduce){
+    addEventListener('pointerdown', e => {
+      for (let i = 0; i < 3; i++){
+        const s = document.createElement('div');
+        s.className = 'spark';
+        s.style.left = (e.clientX + (Math.random() * 24 - 12)) + 'px';
+        s.style.top = (e.clientY + (Math.random() * 16 - 8)) + 'px';
+        s.style.animationDelay = (i * 60) + 'ms';
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 1300);
+      }
+    }, {passive:true});
+  }
+})();
+</script>
+</body>
+</html>
