@@ -1,23 +1,31 @@
 /* ===========================================================
-   Kaçış — 3D sonsuz koşu (Subway Surfers tarzı)
-   three.js CDN'den yüklenir; yüklenemezse zarifçe uyarır.
+   KAÇIŞ 3B — sonsuz koşu (Subway Surfers tarzı)
+   three.js CDN'den yüklenir. Bağımlılık yok başka.
+
+   Temel kural: y eksenine YALNIZCA fizik yazar (jumpY).
+   Koşu sallanması gövde grubuna uygulanır, oyuncunun köküne değil.
    =========================================================== */
 (function () {
   'use strict';
+
   const $ = (s, r = document) => r.querySelector(s);
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const rand = (a, b) => a + Math.random() * (b - a);
   const haptic = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
 
   const LANES = [-2.2, 0, 2.2];
-  let started = false;
+  const GRAVITY = 30;
+  const JUMP_V = 11.5;
+  const PLAYER_Z = 3.0;
+
+  let booted = false;
 
   function loadThree() {
     return new Promise((resolve, reject) => {
       if (window.THREE) return resolve(window.THREE);
       const s = document.createElement('script');
       s.src = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
-      s.onload = () => window.THREE ? resolve(window.THREE) : reject(new Error('three yok'));
+      s.onload = () => (window.THREE ? resolve(window.THREE) : reject(new Error('three yok')));
       s.onerror = () => reject(new Error('cdn'));
       document.head.appendChild(s);
     });
@@ -30,256 +38,438 @@
     const coinEl = $('[data-coins]', root);
     const overEl = $('[data-over]', root);
     const msgEl = $('[data-msg]', root);
-    let THREE, renderer, scene, camera, player, clock;
-    let obstacles = [], coins = [], speed, distance, score, coinCount, lane, targetX, jumping, jumpV, dead;
+
+    let THREE, renderer, scene, camera, clock, ro;
+    let player, bodyGroup, arms = [], legs = [];
+    let obstacles = [], coins = [], decor = [];
+    let speed = 14, distance = 0, score = 0, coinCount = 0;
+    let lane = 1, targetX = LANES[1];
+    let jumpY = 0, jumpV = 0, airborne = false;
+    let sliding = false, slideT = 0;
+    let dead = false, spawnT = 0, started = false;
     let best = +(localStorage.getItem('de_best_run') || 0);
     if (bestEl) bestEl.textContent = best;
 
-    function init() {
+    /* ---------------- sahne ---------------- */
+    function build() {
       THREE = window.THREE;
       const w = canvas.clientWidth || 320;
       const h = canvas.clientHeight || 400;
 
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
-      renderer.shadowMap.enabled = false;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0b0b0e);
-      scene.fog = new THREE.Fog(0x0b0b0e, 34, 78);
+      scene.background = new THREE.Color(0x111119);
+      scene.fog = new THREE.Fog(0x111119, 30, 92);
 
-      camera = new THREE.PerspectiveCamera(62, w / h, 0.1, 120);
-      camera.position.set(0, 4.2, 7.6);
-      camera.lookAt(0, 1.0, -10);
+      camera = new THREE.PerspectiveCamera(58, w / h, 0.1, 140);
+      camera.position.set(0, 5.0, 9.4);
+      camera.lookAt(0, 1.1, -14);
 
-      // ışıklar
-      const hemi = new THREE.HemisphereLight(0xffe3ea, 0x1a1a22, 1.7);
-      scene.add(hemi);
-      const dir = new THREE.DirectionalLight(0xffffff, 1.5);
-      dir.position.set(4, 10, 6);
-      scene.add(dir);
-      const pink = new THREE.PointLight(0xc0505c, 3.5, 55);
-      pink.position.set(0, 7, -12);
-      scene.add(pink);
+      scene.add(new THREE.HemisphereLight(0xffe9ef, 0x1b1b26, 1.9));
+      const sun = new THREE.DirectionalLight(0xfff2f6, 2.0);
+      sun.position.set(6, 16, 8);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.left = -14;
+      sun.shadow.camera.right = 14;
+      sun.shadow.camera.top = 20;
+      sun.shadow.camera.bottom = -20;
+      sun.shadow.camera.far = 60;
+      scene.add(sun);
+      const rim = new THREE.PointLight(0xc0505c, 3.0, 60);
+      rim.position.set(0, 8, -20);
+      scene.add(rim);
 
-      // zemin (yol)
-      const roadGeo = new THREE.PlaneGeometry(7.4, 220);
-      const roadMat = new THREE.MeshStandardMaterial({ color: 0x22222c, roughness: 0.95, metalness: 0 });
-      const road = new THREE.Mesh(roadGeo, roadMat);
+      /* zemin */
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0x26262f, roughness: 0.92, metalness: 0.05 });
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 260), roadMat);
       road.rotation.x = -Math.PI / 2;
-      road.position.z = -100;
+      road.position.set(0, 0, -110);
+      road.receiveShadow = true;
       scene.add(road);
 
-      // şerit çizgileri
-      const lineMat = new THREE.MeshBasicMaterial({ color: 0x4a4a58 });
-      for (const x of [-3.7, 3.7]) {
-        const l = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 220), lineMat);
+      /* şerit çizgileri */
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0x55556a });
+      for (const x of [-4.1, 4.1]) {
+        const l = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 260), lineMat);
         l.rotation.x = -Math.PI / 2;
-        l.position.set(x, 0.01, -100);
+        l.position.set(x, 0.012, -110);
         scene.add(l);
       }
       for (const x of [-1.1, 1.1]) {
-        for (let i = 0; i < 26; i++) {
-          const d = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 2.6), lineMat);
+        for (let i = 0; i < 40; i++) {
+          const d = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 3.0), lineMat);
           d.rotation.x = -Math.PI / 2;
-          d.position.set(x, 0.01, -i * 8);
+          d.position.set(x, 0.012, -i * 7);
           scene.add(d);
         }
       }
 
-      // yan duvarlar
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0x1a1a24, roughness: 1 });
-      for (const x of [-5.6, 5.6]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 6, 220), wallMat);
-        wall.position.set(x, 3, -100);
+      /* yan duvarlar + tekrar eden dekor (hız hissi) */
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e1e28, roughness: 1 });
+      for (const x of [-6.2, 6.2]) {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(1.8, 7, 260), wallMat);
+        wall.position.set(x, 3.5, -110);
+        wall.receiveShadow = true;
         scene.add(wall);
       }
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2b2b38, roughness: 0.9 });
+      for (let i = 0; i < 26; i++) {
+        for (const x of [-5.1, 5.1]) {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.2, 0.5), pillarMat);
+          p.position.set(x, 2.1, -i * 10);
+          p.castShadow = true;
+          scene.add(p);
+          decor.push(p);
+        }
+      }
 
-      // oyuncu (kalp şeklinde basit bir figür: gövde + kafa)
+      /* oyuncu */
       player = new THREE.Group();
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xc0505c, roughness: 0.45, metalness: 0.15, emissive: 0x3a0d14 });
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.7, 6, 12), bodyMat);
-      body.position.y = 0.95;
-      player.add(body);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), bodyMat);
-      head.position.y = 1.72;
-      player.add(head);
-      const armMat = new THREE.MeshStandardMaterial({ color: 0xd98b93, roughness: 0.6 });
-      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.6, 0.14), armMat);
-      armL.position.set(-0.46, 1.05, 0);
-      player.add(armL);
-      const armR = armL.clone();
-      armR.position.x = 0.46;
-      player.add(armR);
-      player.userData.arms = [armL, armR];
-      player.position.set(0, 0, 2);
-      scene.add(player);
+      player.position.set(LANES[1], 0, PLAYER_Z);
 
+      bodyGroup = new THREE.Group();          // sallanma buraya
+      player.add(bodyGroup);
+
+      const skin = new THREE.MeshStandardMaterial({ color: 0xe8b9a8, roughness: 0.7 });
+      const cloth = new THREE.MeshStandardMaterial({ color: 0xc0505c, roughness: 0.55, metalness: 0.1 });
+      const pants = new THREE.MeshStandardMaterial({ color: 0x2b2b3c, roughness: 0.85 });
+
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.62, 8, 14), cloth);
+      torso.position.y = 1.18;
+      torso.castShadow = true;
+      bodyGroup.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.30, 20, 16), skin);
+      head.position.y = 1.86;
+      head.castShadow = true;
+      bodyGroup.add(head);
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.31, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x241a20, roughness: 0.9 }));
+      hair.position.y = 1.90;
+      bodyGroup.add(hair);
+
+      for (const sx of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.10, 0.5, 6, 10), skin);
+        arm.position.set(0.40 * sx, 1.22, 0);
+        arm.castShadow = true;
+        bodyGroup.add(arm);
+        arms.push(arm);
+
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.52, 6, 10), pants);
+        leg.position.set(0.17 * sx, 0.52, 0);
+        leg.castShadow = true;
+        bodyGroup.add(leg);
+        legs.push(leg);
+      }
+
+      scene.add(player);
       clock = new THREE.Clock();
       bindInput();
       reset();
       resize();
-      // başlangıçta yol boş görünmesin
-      for (let i = 0; i < 4; i++) {
-        spawnT = 0;
-        spawn();
-        for (const o of obstacles) { o.mesh.position.z += 14 * i; o.z += 14 * i; }
-        for (const c of coins) { c.mesh.position.z += 14 * i; c.z += 14 * i; }
-      }
+      ro = new ResizeObserver(resize);
+      ro.observe(canvas);
+      animate();
     }
 
-    function reset() {
+    /* ---------------- oyun durumu ---------------- */
+    function clearWorld() {
       for (const o of obstacles) scene.remove(o.mesh);
       for (const c of coins) scene.remove(c.mesh);
       obstacles = []; coins = [];
-      speed = 11; distance = 0; score = 0; coinCount = 0;
+    }
+
+    function reset() {
+      clearWorld();
+      speed = 14; distance = 0; score = 0; coinCount = 0;
       lane = 1; targetX = LANES[1];
-      jumping = false; jumpV = 0; dead = false;
-      if (player) { player.position.set(LANES[1], 0, 2); player.rotation.set(0, 0, 0); }
+      jumpY = 0; jumpV = 0; airborne = false;
+      sliding = false; slideT = 0;
+      dead = false; spawnT = 0; started = false;
+      if (player) {
+        player.position.set(LANES[1], 0, PLAYER_Z);
+        player.rotation.set(0, 0, 0);
+        player.scale.set(1, 1, 1);
+      }
+      if (bodyGroup) { bodyGroup.position.set(0, 0, 0); bodyGroup.rotation.set(0, 0, 0); }
       if (scoreEl) scoreEl.textContent = '0';
       if (coinEl) coinEl.textContent = '0';
       if (overEl) overEl.hidden = true;
-      if (msgEl) msgEl.textContent = '';
+      if (msgEl) msgEl.textContent = 'kaydır = şerit · yukarı = zıpla · aşağı = kay';
+      // yol boş görünmesin: ilk engelleri yerleştir
+      for (let i = 0; i < 5; i++) pushObstacle(-26 - i * 15);
     }
 
-    const Z_FAR = -58;
-    function spawn() {
-      const z = Z_FAR;
-      // hangi şerit boş kalsın
+    /* ---------------- engel / halka üretimi ---------------- */
+    const OB_MAT = {
+      low: new THREE.MeshStandardMaterial({ color: 0x8f5a66, roughness: 0.7 }),
+      tall: new THREE.MeshStandardMaterial({ color: 0x4d4d62, roughness: 0.75 }),
+      bar: new THREE.MeshStandardMaterial({ color: 0xa8744f, roughness: 0.6, metalness: 0.25 })
+    };
+    const COIN_MAT = new THREE.MeshStandardMaterial({ color: 0xf3c98b, emissive: 0x6b4a10, roughness: 0.3, metalness: 0.6 });
+
+    function addObstacle(type, laneIdx, z) {
+      let mesh, h;
+      if (type === 'bar') {
+        // havada asılı bar: altından kayılır
+        mesh = new THREE.Group();
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 0.5), OB_MAT.bar);
+        bar.position.y = 1.85;
+        bar.castShadow = true;
+        mesh.add(bar);
+        for (const sx of [-0.68, 0.68]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.0, 0.12), OB_MAT.tall);
+          post.position.set(sx, 1.0, 0);
+          mesh.add(post);
+        }
+        h = 2.0;
+      } else if (type === 'low') {
+        h = 0.95;
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(1.5, h, 0.9), OB_MAT.low);
+        mesh.position.y = h / 2;
+        mesh.castShadow = true;
+      } else {
+        h = 2.6;
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(1.5, h, 1.2), OB_MAT.tall);
+        mesh.position.y = h / 2;
+        mesh.castShadow = true;
+      }
+      mesh.position.x = LANES[laneIdx];
+      mesh.position.z = z;
+      scene.add(mesh);
+      obstacles.push({ mesh, lane: laneIdx, type, h, z, counted: false });
+    }
+
+    function addCoinRun(laneIdx, z, n) {
+      for (let k = 0; k < n; k++) {
+        const mesh = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.10, 8, 18), COIN_MAT);
+        mesh.position.set(LANES[laneIdx], 1.05, z - k * 2.6);
+        mesh.castShadow = true;
+        scene.add(mesh);
+        coins.push({ mesh, lane: laneIdx, z: z - k * 2.6 });
+      }
+    }
+
+    function pushObstacle(z) {
+      // en az bir şerit her zaman geçilebilir kalsın
       const free = Math.floor(rand(0, 3));
+      const roll = Math.random();
       for (let i = 0; i < 3; i++) {
         if (i === free) continue;
-        if (Math.random() < 0.62) {
-          const isTall = Math.random() < 0.5;
-          const h = isTall ? 2.4 : 1.05;
-          const mesh = new THREE.Mesh(
-            new THREE.BoxGeometry(1.35, h, 1.35),
-            new THREE.MeshStandardMaterial({ color: isTall ? 0x4a4a5c : 0x8f5a66, roughness: 0.8 })
-          );
-          mesh.position.set(LANES[i], h / 2, z);
-          scene.add(mesh);
-          obstacles.push({ mesh, lane: i, z, h });
+        if (Math.random() < 0.55) {
+          const type = roll < 0.4 ? 'low' : roll < 0.8 ? 'tall' : 'bar';
+          addObstacle(type, i, z + rand(-1.5, 1.5));
         }
       }
-      // boş şeritte altın kalp paraları
-      const startZ = z - 4;
-      const n = Math.floor(rand(2, 5));
-      for (let k = 0; k < n; k++) {
-        const mesh = new THREE.Mesh(
-          new THREE.TorusGeometry(0.22, 0.09, 8, 16),
-          new THREE.MeshStandardMaterial({ color: 0xf3c98b, emissive: 0x6b4a10, roughness: 0.35, metalness: 0.5 })
-        );
-        mesh.position.set(LANES[free], 1.0, startZ - k * 2.4);
-        scene.add(mesh);
-        coins.push({ mesh, lane: free, z: startZ - k * 2.4, taken: false });
-      }
+      addCoinRun(free, z - 6, Math.floor(rand(3, 7)));
     }
 
-    let spawnT = 0;
+    /* ---------------- ana döngü ---------------- */
     function animate() {
       requestAnimationFrame(animate);
       if (!renderer || !clock) return;
-      const dt = Math.min(0.05, clock.getDelta());
+      const dt = Math.min(0.045, clock.getDelta());
+
       if (!dead) {
-        speed = Math.min(26, 11 + distance * 0.012);
+        if (!started) started = true;
+        speed = Math.min(34, 14 + distance * 0.014);
         distance += speed * dt;
-        score = Math.floor(distance * 1.2) + coinCount * 25;
+        score = Math.floor(distance) + coinCount * 10;
         if (scoreEl) scoreEl.textContent = score;
 
-        // şerit geçişi (yumuşak)
-        player.position.x += (targetX - player.position.x) * Math.min(1, dt * 12);
+        /* yatay geçiş */
+        const dx = targetX - player.position.x;
+        player.position.x += clamp(dx, -14 * dt, 14 * dt);
+        if (Math.abs(dx) < 0.01) player.position.x = targetX;
+        // şerit değişiminde hafif eğilme
+        player.rotation.z = clamp(-dx * 0.22, -0.35, 0.35);
 
-        // zıplama
-        if (jumping) {
-          jumpV -= 26 * dt;
-          player.position.y += jumpV * dt;
-          if (player.position.y <= 0) { player.position.y = 0; jumping = false; jumpV = 0; }
+        /* zıplama — y'yi SADECE burası yazar */
+        if (airborne) {
+          jumpV -= GRAVITY * dt;
+          jumpY += jumpV * dt;
+          if (jumpY <= 0) { jumpY = 0; jumpV = 0; airborne = false; }
         }
-        // koşu animasyonu (kollar)
-        const t = performance.now() / 160;
-        player.userData.arms.forEach((a, i) => { a.rotation.x = Math.sin(t + i * Math.PI) * 0.9; });
-        player.position.y += Math.abs(Math.sin(t)) * 0.045;
+        player.position.y = jumpY;
 
-        // engeller
+        /* kayma */
+        if (sliding) {
+          slideT -= dt;
+          if (slideT <= 0) sliding = false;
+        }
+        const slideK = sliding ? 0.45 : 1;
+        player.scale.set(1, slideK, 1);
+
+        /* koşu animasyonu — sadece bodyGroup */
+        const t = performance.now() / 130;
+        if (airborne) {
+          arms.forEach((a, i) => { a.rotation.x = -1.5 + i * 0.25; });
+          legs.forEach((l, i) => { l.rotation.x = i ? -0.6 : 0.35; });
+          bodyGroup.rotation.x = -0.12;
+        } else if (sliding) {
+          arms.forEach(a => { a.rotation.x = 1.1; });
+          legs.forEach(l => { l.rotation.x = 1.2; });
+          bodyGroup.rotation.x = 0.7;
+        } else {
+          const s = Math.sin(t * 2);
+          arms.forEach((a, i) => { a.rotation.x = s * (i ? -1 : 1); });
+          legs.forEach((l, i) => { l.rotation.x = s * (i ? 1 : -1); });
+          bodyGroup.rotation.x = 0;
+          bodyGroup.position.y = Math.abs(s) * 0.05;
+        }
+
+        /* engel üretimi */
         spawnT += dt;
-        if (spawnT > Math.max(0.5, 1.1 - distance * 0.0004)) { spawnT = 0; spawn(); }
+        if (spawnT > Math.max(0.85, 1.5 - distance * 0.0006)) {
+          spawnT = 0;
+          pushObstacle(-70);
+        }
+
+        /* engeller */
         for (let i = obstacles.length - 1; i >= 0; i--) {
           const o = obstacles[i];
           o.mesh.position.z += speed * dt;
-          o.z += speed * dt;
-          if (o.z > 12) { scene.remove(o.mesh); obstacles.splice(i, 1); continue; }
-          // çarpışma
-          if (Math.abs(o.z - player.position.z) < 1.0 && Math.abs(o.mesh.position.x - player.position.x) < 0.95) {
-            const playerTop = player.position.y + 1.75;
-            const playerBottom = player.position.y;
-            if (playerBottom < o.h - 0.15) { gameOver(); }
-          }
-        }
-        // paralar
-        for (let i = coins.length - 1; i >= 0; i--) {
-          const c = coins[i];
-          c.mesh.position.z += speed * dt;
-          c.mesh.rotation.y += dt * 3.5;
-          c.z += speed * dt;
-          if (c.z > 12) { scene.remove(c.mesh); coins.splice(i, 1); continue; }
-          if (Math.abs(c.z - player.position.z) < 0.9 && Math.abs(c.mesh.position.x - player.position.x) < 0.9) {
-            const dy = Math.abs(c.mesh.position.y - (player.position.y + 1.0));
-            if (dy < 1.1) {
-              scene.remove(c.mesh); coins.splice(i, 1);
-              coinCount++; if (coinEl) coinEl.textContent = coinCount; haptic(6);
+          o.z = o.mesh.position.z;
+          if (o.z > PLAYER_Z + 12) { scene.remove(o.mesh); obstacles.splice(i, 1); continue; }
+
+          const nearZ = Math.abs(o.z - PLAYER_Z) < 0.85;
+          const sameLane = Math.abs(o.mesh.position.x - player.position.x) < 0.95;
+          if (nearZ && sameLane) {
+            if (o.type === 'low') {
+              // alçak: zıplamak gerekir
+              if (jumpY < o.h + 0.05) return gameOver(o);
+            } else if (o.type === 'bar') {
+              // bar: altından kayarak geçilir
+              if (!sliding && jumpY < 1.2) return gameOver(o);
+            } else {
+              // yüksek: kaçınılmaz, şerit değiştir
+              if (jumpY < o.h) return gameOver(o);
             }
           }
         }
+
+        /* halkalar */
+        for (let i = coins.length - 1; i >= 0; i--) {
+          const c = coins[i];
+          c.mesh.position.z += speed * dt;
+          c.mesh.rotation.y += dt * 4;
+          c.z = c.mesh.position.z;
+          if (c.z > PLAYER_Z + 12) { scene.remove(c.mesh); coins.splice(i, 1); continue; }
+          if (Math.abs(c.z - PLAYER_Z) < 0.8 && Math.abs(c.mesh.position.x - player.position.x) < 0.85) {
+            const dy = Math.abs(c.mesh.position.y - (jumpY + 1.1));
+            if (dy < 1.2) {
+              scene.remove(c.mesh); coins.splice(i, 1);
+              coinCount++; if (coinEl) coinEl.textContent = coinCount;
+              haptic(6);
+            }
+          }
+        }
+
+        /* dekor kaydırma (hız hissi) */
+        for (const d of decor) {
+          d.position.z += speed * dt;
+          if (d.position.z > 14) d.position.z -= 260;
+        }
       }
+
+      /* kamera hafif takip */
+      camera.position.x += (player.position.x * 0.35 - camera.position.x) * Math.min(1, dt * 4);
+      camera.lookAt(player.position.x * 0.25, 1.1 + jumpY * 0.25, -14);
+
       renderer.render(scene, camera);
     }
 
-    function gameOver() {
+    function gameOver(hit) {
+      if (dead) return;
       dead = true;
-      haptic(45);
+      airborne = false; sliding = false;
+      jumpV = 0;
+      haptic(60);
+      if (hit) {
+        player.rotation.x = -0.9;
+        player.position.y = jumpY;
+      }
       if (score > best) { best = score; localStorage.setItem('de_best_run', best); if (bestEl) bestEl.textContent = best; }
       if (overEl) { overEl.hidden = false; $('[data-final]', overEl).textContent = score; }
+      if (msgEl) msgEl.textContent = '';
     }
 
+    /* ---------------- girdi ---------------- */
     function move(dir) {
       if (dead) { reset(); return; }
-      lane = clamp(lane + dir, 0, 2);
+      const next = clamp(lane + dir, 0, 2);
+      if (next === lane) return;
+      lane = next;
       targetX = LANES[lane];
       haptic(5);
     }
     function jump() {
       if (dead) { reset(); return; }
-      if (!jumping) { jumping = true; jumpV = 8.6; haptic(6); }
+      if (airborne) return;          // havadayken ikinci zıplama yok
+      airborne = true;
+      jumpV = JUMP_V;
+      sliding = false;
+      haptic(6);
+    }
+    function slide() {
+      if (dead) { reset(); return; }
+      if (airborne) {                 // havadaysa hızlı in
+        jumpV = -18;
+        return;
+      }
+      sliding = true;
+      slideT = 0.65;
+      haptic(5);
     }
 
     function bindInput() {
-      let sx = 0, sy = 0, st = 0, moved = false;
+      let sx = 0, sy = 0, st = 0, used = false, active = false;
+      const TH = 26;
+
       canvas.addEventListener('pointerdown', e => {
-        sx = e.clientX; sy = e.clientY; st = performance.now(); moved = false;
+        sx = e.clientX; sy = e.clientY; st = performance.now();
+        used = false; active = true;
       }, { passive: true });
+
       canvas.addEventListener('pointermove', e => {
-        if (moved || !sx) return;
+        if (!active || used) return;
         const dx = e.clientX - sx, dy = e.clientY - sy;
-        if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) {
-          move(dx > 0 ? 1 : -1); moved = true;
-        } else if (dy < -34 && Math.abs(dy) > Math.abs(dx)) {
-          jump(); moved = true;
+        if (Math.abs(dx) > TH && Math.abs(dx) > Math.abs(dy)) {
+          move(dx > 0 ? 1 : -1); used = true;
+        } else if (Math.abs(dy) > TH) {
+          if (dy < 0) jump(); else slide();
+          used = true;
         }
       }, { passive: true });
+
       canvas.addEventListener('pointerup', e => {
-        if (!moved && performance.now() - st < 320) jump();
-        sx = 0;
+        if (!active) return;
+        active = false;
+        if (!used && performance.now() - st < 300) jump();   // dokun = zıpla
       }, { passive: true });
+
+      canvas.addEventListener('pointercancel', () => { active = false; }, { passive: true });
+
       addEventListener('keydown', e => {
         if (e.key === 'ArrowLeft') move(-1);
         else if (e.key === 'ArrowRight') move(1);
-        else if (e.key === 'ArrowUp' || e.key === ' ') { e.preventDefault(); jump(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); jump(); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); slide(); }
+        else if (e.key === ' ') { e.preventDefault(); jump(); }
       });
-      const L = $('[data-left]', root), R = $('[data-right]', root), J = $('[data-jump]', root);
+
+      const L = $('[data-left]', root), R = $('[data-right]', root),
+            J = $('[data-jump]', root), S = $('[data-slide]', root);
       if (L) L.addEventListener('click', () => move(-1));
       if (R) R.addEventListener('click', () => move(1));
       if (J) J.addEventListener('click', () => jump());
+      if (S) S.addEventListener('click', () => slide());
       $('[data-restart]', root).addEventListener('click', reset);
     }
 
@@ -293,25 +483,23 @@
     }
     addEventListener('resize', resize);
 
-    // three.js yükle
     if (msgEl) msgEl.textContent = 'yükleniyor…';
     loadThree().then(() => {
       if (msgEl) msgEl.textContent = '';
-      init();
-      const ro = new ResizeObserver(resize);
-      ro.observe(canvas);
-      animate();
+      build();
+      // ilk boyama
+      requestAnimationFrame(resize);
     }).catch(() => {
       if (msgEl) msgEl.textContent = '3B motor yüklenemedi — internet bağlantısı gerekiyor.';
     });
   }
 
-  // modal açıldığında başlat
-  document.addEventListener('DOMContentLoaded', () => {
+  /* ---------------- açılış ---------------- */
+  function init() {
     const tab = document.querySelector('.game-tab[data-game="run3d"]');
     if (!tab) return;
-    const boot = () => {
-      // modal + panel görünür olsun
+
+    function showPanel() {
       const modal = document.getElementById('gamesModal');
       if (modal) { modal.hidden = false; document.body.style.overflow = 'hidden'; }
       document.querySelectorAll('.game-panel').forEach(p => { p.hidden = p.dataset.game !== 'run3d'; });
@@ -320,18 +508,23 @@
         t.classList.toggle('active', on);
         t.setAttribute('aria-selected', on ? 'true' : 'false');
       });
-      if (started) return;
-      started = true;
+    }
+    function boot() {
+      showPanel();
+      if (booted) return;
+      booted = true;
       const panel = document.querySelector('.game-panel[data-game="run3d"]');
-      // görünür olduktan sonra ölç
       requestAnimationFrame(() => {
         Run3D(panel);
-        setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
       });
-    };
+    }
     tab.addEventListener('click', boot);
     document.querySelectorAll('[data-quick="run3d"]').forEach(b => b.addEventListener('click', boot));
     const q = new URLSearchParams(location.search).get('oyun');
-    if (q === 'run3d') setTimeout(boot, 120);
-  });
+    if (q === 'run3d') setTimeout(boot, 100);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
