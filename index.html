@@ -248,11 +248,10 @@
   .mini-btn:active{background:rgba(236,236,239,.16)}
 
   /* kelime oyunu */
-  .wg-grid{display:grid;gap:7px;justify-content:center;margin:0 auto 14px}
-  .wg-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-  .wg-grid{grid-template-columns:1fr}
+  .wg-grid{display:grid;grid-template-columns:1fr;gap:7px;justify-content:center;margin:0 auto 14px;width:fit-content}
+  .wg-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
   .wg-cell{
-    width:100%;aspect-ratio:1;max-width:64px;
+    width:52px;height:52px;
     display:grid;place-items:center;
     border:1px solid var(--line);border-radius:10px;
     font-size:19px;font-weight:500;letter-spacing:.02em;color:var(--ink);
@@ -300,6 +299,35 @@
   .mem-card.done .back{background:#2b3d34;border-color:#3f6b53}
   .mem-card.done{opacity:.75}
 
+  /* hızlı oyun bölümü (ana sayfa) */
+  .quick{
+    margin-top:20px;width:100%;
+    border:1px solid var(--line);border-radius:16px;
+    background:rgba(236,236,239,.03);padding:14px;
+  }
+  .quick h3{
+    margin:0 0 10px;font-size:10.5px;letter-spacing:.28em;text-transform:uppercase;
+    color:var(--faint);font-weight:400;
+  }
+  .quick-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+  .quick-btn{
+    font:inherit;display:flex;flex-direction:column;align-items:center;gap:5px;
+    background:rgba(236,236,239,.05);border:1px solid var(--line);border-radius:12px;
+    padding:10px 2px;cursor:pointer;transition:.2s;
+  }
+  .quick-btn:active{background:rgba(236,236,239,.14);transform:scale(.96)}
+  .quick-btn span:first-child{font-size:17px;line-height:1}
+  .quick-btn span:last-child{font-size:8.5px;letter-spacing:.06em;color:var(--dim);text-align:center}
+
+  /* kombo + seviye */
+  .combo{
+    position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.6);
+    font-family:'Cormorant Garamond',serif;font-size:2.1rem;color:var(--red-soft);
+    pointer-events:none;opacity:0;transition:.35s;
+  }
+  .combo.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  .canvas-wrap{position:relative}
+
   @media (prefers-reduced-motion:reduce){
     *{animation-duration:.001s!important;transition-duration:.001s!important}
   }
@@ -336,7 +364,17 @@
 
   <div class="bottom">
     <button class="reveal-btn" id="btn" data-open="0">bir şey söyle</button>
-    <button class="games-entry" id="openGames">oyunlar <b>5</b></button>
+
+    <div class="quick">
+      <h3>hızlı oyun</h3>
+      <div class="quick-grid">
+        <button class="quick-btn" data-quick="block"><span>🧱</span><span>blok</span></button>
+        <button class="quick-btn" data-quick="hearts"><span>💗</span><span>kalp</span></button>
+        <button class="quick-btn" data-quick="flappy"><span>🕊️</span><span>uçan</span></button>
+        <button class="quick-btn" data-quick="memory"><span>🃏</span><span>hafıza</span></button>
+        <button class="quick-btn" data-quick="wordle"><span>🔤</span><span>kelime</span></button>
+      </div>
+    </div>
     <p class="note" id="note">
       sana bir şey söylemek istiyorum ama cümleyi bir türlü toparlayamıyorum.
       belki de mesele bu: biz hep yarım kalan bir cümleyiz.
@@ -371,10 +409,13 @@
     <section class="game-panel" data-game="block" role="tabpanel">
       <p class="desc">Şekli sürükle, tahtaya bırak. Bir satır ya da sütunu tamamla — patlar.</p>
       <div class="hud">
-        <span>skor <b data-score>0</b></span>
-        <span>8 × 8</span>
+        <span class="grp"><span>skor <b data-score>0</b></span><span>seviye <b data-level>1</b></span></span>
+        <span>rekor <b data-best>0</b></span>
       </div>
-      <canvas id="cvBlock" class="game-canvas"></canvas>
+      <div class="canvas-wrap">
+        <canvas id="cvBlock" class="game-canvas"></canvas>
+        <div class="combo" data-combo></div>
+      </div>
       <div class="over" data-over hidden>
         <span>oyun bitti · skor <b data-final>0</b></span>
         <button class="mini-btn" data-restart>yeniden</button>
