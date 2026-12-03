@@ -1,7 +1,6 @@
 {
   "version": 2,
   "name": "duru-love-efe",
-  "public": true,
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
