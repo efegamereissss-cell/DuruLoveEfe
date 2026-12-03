@@ -395,6 +395,8 @@
   function BlockBlast(root) {
     const cv = $('canvas', root);
     const scoreEl = $('[data-score]', root);
+    const levelEl = $('[data-level]', root);
+    const comboEl = $('[data-combo]', root);
     const overEl = $('[data-over]', root);
     const N = 8;
     const SHAPES = [
@@ -405,6 +407,7 @@
     ];
     let grid, tray, score = 0, best = +(localStorage.getItem('de_best_block') || 0);
     let S, sel = null, hover = null, drag = null, over = false;
+    let combo = 0, level = 1;
     const COLORS = ['#c0505c', '#8f6aa8', '#c9a35e', '#5f8f8a', '#a86a5f', '#7b7fa8'];
 
     function newShape() {
@@ -415,8 +418,10 @@
     function reset() {
       grid = Array.from({ length: N }, () => Array(N).fill(null));
       tray = [newShape(), newShape(), newShape()];
-      score = 0; over = false;
+      score = 0; over = false; combo = 0; level = 1;
       scoreEl.textContent = '0';
+      if (levelEl) levelEl.textContent = '1';
+      if (comboEl) comboEl.classList.remove('show');
       overEl.hidden = true;
       sel = null; hover = null; drag = null;
       layout();
@@ -447,6 +452,13 @@
         }
       return true;
     }
+    function showCombo(lines, mult) {
+      if (!comboEl) return;
+      comboEl.textContent = (lines > 1 ? lines + ' SATIR · ' : '') + '×' + mult;
+      comboEl.classList.add('show');
+      clearTimeout(showCombo._t);
+      showCombo._t = setTimeout(() => comboEl.classList.remove('show'), 900);
+    }
     function place(shape, color, gx, gy) {
       for (let y = 0; y < shape.length; y++)
         for (let x = 0; x < shape[y].length; x++)
@@ -465,9 +477,29 @@
       for (let y = 0; y < shape.length; y++)
         for (let x = 0; x < shape[y].length; x++) if (shape[y][x]) gained += 1;
       gained *= 10;
-      if (lines) gained += lines * 100 + (lines - 1) * 50;
+      // kombo: arka arkaya patlatma çarpanı
+      if (lines) {
+        combo = Math.min(combo + 1, 6);
+        const mult = combo;
+        gained += (lines * 100 + (lines - 1) * 50) * mult;
+        showCombo(lines, mult);
+      } else {
+        combo = 0;
+      }
       score += gained;
       scoreEl.textContent = score;
+      // seviye: her 1500 puanda bir
+      const lv = 1 + Math.floor(score / 1500);
+      if (lv !== level) {
+        level = lv;
+        if (levelEl) levelEl.textContent = level;
+        if (levelEl) {
+          levelEl.animate(
+            [{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }],
+            { duration: 450, easing: 'ease-out' }
+          );
+        }
+      }
       if (score > best) { best = score; localStorage.setItem('de_best_block', best); }
       haptic(lines ? 30 : 8);
     }
@@ -664,22 +696,24 @@
     const modal = $('#gamesModal');
     const openBtn = $('#openGames');
     const closeBtn = $('#closeGames');
-    if (openBtn) openBtn.addEventListener('click', () => {
+    function open(id) {
       modal.hidden = false;
       document.body.style.overflow = 'hidden';
-      openGame(document.querySelector('.game-tab.active')?.dataset.game || 'block');
+      openGame(id || document.querySelector('.game-tab.active')?.dataset.game || 'block');
+    }
+    if (openBtn) openBtn.addEventListener('click', () => open());
+    document.querySelectorAll('[data-quick]').forEach(b => {
+      b.addEventListener('click', () => open(b.dataset.quick));
     });
     if (closeBtn) closeBtn.addEventListener('click', () => {
       modal.hidden = true;
       document.body.style.overflow = '';
     });
-    // ?oyun=block gibi doğrudan açılış
+    addEventListener('keydown', e => {
+      if (e.key === 'Escape' && modal && !modal.hidden) { modal.hidden = true; document.body.style.overflow = ''; }
+    });
     const q = new URLSearchParams(location.search).get('oyun');
-    if (q && registry[q] && modal) {
-      modal.hidden = false;
-      document.body.style.overflow = 'hidden';
-      openGame(q);
-    }
+    if (q && registry[q] && modal) open(q);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGames);
