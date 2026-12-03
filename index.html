@@ -309,7 +309,7 @@
     margin:0 0 10px;font-size:10.5px;letter-spacing:.28em;text-transform:uppercase;
     color:var(--faint);font-weight:400;
   }
-  .quick-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+  .quick-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
   .quick-btn{
     font:inherit;display:flex;flex-direction:column;align-items:center;gap:5px;
     background:rgba(236,236,239,.05);border:1px solid var(--line);border-radius:12px;
@@ -327,6 +327,14 @@
   }
   .combo.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   .canvas-wrap{position:relative}
+  #cvRun{height:min(54vh,380px);touch-action:none;display:block}
+  .run-pad{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px;margin-top:10px}
+  .run-btn{
+    font:inherit;font-size:15px;color:var(--ink);
+    background:rgba(236,236,239,.06);border:1px solid var(--line);border-radius:12px;
+    padding:13px 0;cursor:pointer;touch-action:manipulation;
+  }
+  .run-btn:active{background:rgba(236,236,239,.18)}
 
   @media (prefers-reduced-motion:reduce){
     *{animation-duration:.001s!important;transition-duration:.001s!important}
@@ -373,6 +381,7 @@
         <button class="quick-btn" data-quick="flappy"><span>🕊️</span><span>uçan</span></button>
         <button class="quick-btn" data-quick="memory"><span>🃏</span><span>hafıza</span></button>
         <button class="quick-btn" data-quick="wordle"><span>🔤</span><span>kelime</span></button>
+        <button class="quick-btn" data-quick="run3d"><span>🏃</span><span>3B</span></button>
       </div>
     </div>
     <p class="note" id="note">
@@ -401,6 +410,7 @@
     <button class="game-tab" role="tab" data-game="flappy" aria-selected="false">🕊️ Uçan Kalp</button>
     <button class="game-tab" role="tab" data-game="memory" aria-selected="false">🃏 Hafıza</button>
     <button class="game-tab" role="tab" data-game="wordle" aria-selected="false">🔤 Kelime</button>
+    <button class="game-tab" role="tab" data-game="run3d" aria-selected="false">🏃 Kaçış 3B</button>
   </div>
 
   <div class="game-body">
@@ -464,6 +474,26 @@
       </div>
     </section>
 
+    <!-- 3B KAÇIŞ -->
+    <section class="game-panel" data-game="run3d" role="tabpanel" hidden>
+      <p class="desc">Sola/sağa kaydır, yukarı kaydır ya da dokun = zıpla. Engellerden kaç, altın halkaları topla.</p>
+      <div class="hud">
+        <span class="grp"><span>skor <b data-score>0</b></span><span>halka <b data-coins>0</b></span></span>
+        <span>rekor <b data-best>0</b></span>
+      </div>
+      <canvas id="cvRun" class="game-canvas"></canvas>
+      <p class="wg-msg" data-msg></p>
+      <div class="run-pad">
+        <button class="run-btn" data-left aria-label="sola">◀</button>
+        <button class="run-btn" data-jump aria-label="zıpla">▲</button>
+        <button class="run-btn" data-right aria-label="sağa">▶</button>
+      </div>
+      <div class="over" data-over hidden>
+        <span>çarpıştın · skor <b data-final>0</b></span>
+        <button class="mini-btn" data-restart>yeniden</button>
+      </div>
+    </section>
+
     <!-- KELİME -->
     <section class="game-panel" data-game="wordle" role="tabpanel" hidden>
       <p class="desc">4 harfli bir kelime. Yeşil = doğru yerde, sarı = kelimede var.</p>
@@ -480,6 +510,7 @@
 </div>
 
 <script src="games.js"></script>
+<script src="run3d.js"></script>
 
 <script>
 (function(){
